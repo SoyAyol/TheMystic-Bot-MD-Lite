@@ -86,10 +86,10 @@ export default {
     try {
       if (command === 'perfil') {
         const tag = cleanTag(args[0]);
-        if (!tag) return reply(`*[ ℹ️ ] Uso:* ${usedPrefix}${command} #2PP`);
+        if (!tag) return reply(`[ ℹ️ ] Envia el TAG de la cuenta deseada, puedes encontrarlo en el perfil (Ejemplo: *${usedPrefix}${command} #PR9QR8GRG*).`);
 
         const [res, total] = await Promise.all([fetchBrawl(`players/%23${tag}`), getTotalBrawlers()]);
-        if (res.status === 404) return reply('*[ ⚠️ ] Jugador no encontrado.* Verifica el TAG.');
+        if (res.status === 404) return reply('*[ ⚠️ ] Jugador no encontrado.* Verifica el TAG, puedes encontrarlo en tu perfil (Ejemplo: *#PR9QR8GRG*)');
         if (res.status === 401 || res.status === 403) return reply('*[ ❌ ] Token de Brawl Stars inválido o sin configurar.*');
         if (res.status !== 200) return reply('*[ ❌ ] No se pudo conectar con Brawl Stars en este momento.*');
 
@@ -121,10 +121,10 @@ export default {
 
       if (command === 'club') {
         const tag = cleanTag(args[0]);
-        if (!tag) return reply(`*[ ℹ️ ] Uso:* ${usedPrefix}${command} #2PP`);
+        if (!tag) return reply(`*[ ℹ️ ] Envia el TAG del club deseado, puedes encontrarlo en el club (Ejemplo: *${usedPrefix}${command} #82LJGUP2G*).`);
 
         const res = await fetchBrawl(`clubs/%23${tag}`);
-        if (res.status === 404) return reply('*[ ⚠️ ] Club no encontrado.* Verifica el TAG.');
+        if (res.status === 404) return reply('*[ ⚠️ ] Club no encontrado.* Verifica el TAG, puedes encontrarlo en el club (Ejemplo: *#82LJGUP2G*).');
         if (res.status === 401 || res.status === 403) return reply('*[ ❌ ] Token de Brawl Stars inválido o sin configurar.*');
         if (res.status !== 200) return reply('*[ ❌ ] No se pudo conectar con Brawl Stars en este momento.*');
 
