@@ -1,9 +1,9 @@
-import './config.js';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
+  Browsers,
+  jidNormalizedUser,
 } from '@whiskeysockets/baileys';
 import { Boom } from '@hapi/boom';
 import pino from 'pino';
@@ -11,103 +11,106 @@ import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
 import { fileURLToPath, pathToFileURL } from 'url';
+import './config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const sessionFolder = path.join(__dirname, 'MysticSession');
+const dbFile = path.join(__dirname, 'database.json');
+const pluginsFolder = path.join(__dirname, 'plugins');
+
 const logger = pino({ level: 'silent' });
-const SESSION_DIR = path.join(__dirname, 'MysticSession');
+const groupCache = new Map();
+const MAX_GROUP_CACHE = 40;
+let retryCount = 0;
 
-global.cleanId = (jid) => (jid || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
-
-global.getTargetUser = (m, text) => {
-  const mentioned = m.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
-  if (mentioned) return mentioned;
-  const quoted = m.message?.extendedTextMessage?.contextInfo?.participant;
-  if (quoted) return quoted;
-  const num = (text || '').replace(/[^0-9]/g, '');
-  return num.length >= 7 ? `${num}@s.whatsapp.net` : null;
+global.cleanId = (jid) => {
+  if (!jid || typeof jid !== 'string') return '';
+  return jidNormalizedUser(jid).split('@')[0].replace(/\D/g, '');
 };
 
-const DB_PATH = path.join(__dirname, 'database.json');
-const DB_TMP_PATH = path.join(__dirname, 'database.json.tmp');
+global.getTargetUser = (m, args) => {
+  if (m.mentionedJid?.length > 0) return m.mentionedJid[0];
+  if (m.quoted?.sender) return m.quoted.sender;
+  if (args?.[0]) {
+    const num = args[0].replace(/\D/g, '');
+    if (num.length >= 7) return `${num}@s.whatsapp.net`;
+  }
+  return null;
+};
 
-const loadDB = () => {
+global.db = {
+  chats: {},
+  users: {},
+  settings: { self: false, antiprivado: false, gconly: false, pconly: false },
+};
+
+if (fs.existsSync(dbFile)) {
   try {
-    if (fs.existsSync(DB_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
-      return {
-        users: parsed.users || {},
-        chats: parsed.chats || {},
-        settings: parsed.settings || {},
-      };
-    }
-  } catch (e) {
-    console.error('Error cargando database.json:', e.message);
-  }
-  return { users: {}, chats: {}, settings: {} };
-};
+    const loaded = JSON.parse(fs.readFileSync(dbFile, 'utf-8'));
+    global.db = { ...global.db, ...loaded };
+  } catch {}
+}
 
-global.db = loadDB();
-
-const cleanEmptyUsers = () => {
-  if (!global.db?.users) return;
-  for (const [jid, u] of Object.entries(global.db.users)) {
-    if (!u || typeof u !== 'object') {
-      delete global.db.users[jid];
-      continue;
-    }
-    const isDefault =
-      (!u.exp || u.exp === 0) &&
-      (!u.limit || u.limit === 10) &&
-      (!u.money || u.money === 0) &&
-      (!u.warn || u.warn === 0) &&
-      !u.banned &&
-      !u.registered &&
-      (!u.name || u.name === '');
-    if (isDefault) delete global.db.users[jid];
-  }
-};
-
-let dbDirty = false;
-let saveTimer = null;
-
+let dbTimeout = null;
 const writeDBSync = () => {
-  if (!dbDirty) return;
   try {
-    cleanEmptyUsers();
-    fs.writeFileSync(DB_TMP_PATH, JSON.stringify(global.db, null, 2));
-    fs.renameSync(DB_TMP_PATH, DB_PATH);
-    dbDirty = false;
-  } catch (e) {
-    console.error('Error guardando database.json:', e.message);
-  }
+    for (const [uid, udata] of Object.entries(global.db.users)) {
+      if (!udata?.warn && !udata?.banned) delete global.db.users[uid];
+    }
+    const tmp = dbFile + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(global.db));
+    fs.renameSync(tmp, dbFile);
+  } catch {}
 };
 
 global.saveDB = () => {
-  dbDirty = true;
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
+  if (dbTimeout) return;
+  dbTimeout = setTimeout(() => {
+    dbTimeout = null;
     writeDBSync();
   }, 5000);
 };
 
-for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.on(sig, () => {
-    if (saveTimer) clearTimeout(saveTimer);
-    writeDBSync();
-    process.exit(0);
-  });
-}
+const shutdown = () => {
+  if (dbTimeout) clearTimeout(dbTimeout);
+  writeDBSync();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
-const groupCache = new Map();
-const GROUP_CACHE_TTL = 5 * 60 * 1000;
+export const limpiarSesion = (force = false) => {
+  let borrados = 0;
+  try {
+    if (!fs.existsSync(sessionFolder)) return 0;
+    const files = fs.readdirSync(sessionFolder);
+    for (const file of files) {
+      if (file === 'creds.json') continue;
+      if (force || file.startsWith('pre-key-') || file.startsWith('sender-key-')) {
+        try {
+          const fullPath = path.join(sessionFolder, file);
+          if (force || fs.statSync(fullPath).mtimeMs < Date.now() - 43200000) {
+            fs.unlinkSync(fullPath);
+            borrados++;
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+  return borrados;
+};
+
+setInterval(() => limpiarSesion(false), 43200000);
 
 global.getGroupMetadata = async (conn, jid) => {
   const cached = groupCache.get(jid);
-  if (cached && Date.now() - cached.ts < GROUP_CACHE_TTL) return cached.data;
+  if (cached && Date.now() - cached.time < 300000) return cached.data;
   try {
     const data = await conn.groupMetadata(jid);
-    groupCache.set(jid, { data, ts: Date.now() });
+    if (groupCache.size >= MAX_GROUP_CACHE) {
+      groupCache.delete(groupCache.keys().next().value);
+    }
+    groupCache.set(jid, { data, time: Date.now() });
     return data;
   } catch {
     return cached?.data || null;
@@ -116,88 +119,88 @@ global.getGroupMetadata = async (conn, jid) => {
 
 global.invalidateGroupCache = (jid) => groupCache.delete(jid);
 
-export const limpiarSesion = (force = false) => {
-  if (!fs.existsSync(SESSION_DIR)) return 0;
-  let count = 0;
-  for (const file of fs.readdirSync(SESSION_DIR)) {
-    if (file === 'creds.json') continue;
-    if (force || file.startsWith('pre-key-') || file.startsWith('sender-key-')) {
-      try {
-        fs.unlinkSync(path.join(SESSION_DIR, file));
-        count++;
-      } catch {}
-    }
-  }
-  return count;
-};
-
 const plugins = new Map();
 const loadPlugins = async () => {
-  if (plugins.size > 0) return;
-  const pluginsDir = path.join(__dirname, 'plugins');
-  if (!fs.existsSync(pluginsDir)) return;
-  for (const file of fs.readdirSync(pluginsDir).filter((f) => f.endsWith('.js'))) {
+  plugins.clear();
+  if (!fs.existsSync(pluginsFolder)) return;
+  const files = fs.readdirSync(pluginsFolder).filter((f) => f.endsWith('.js'));
+  for (const file of files) {
     try {
-      const mod = await import(pathToFileURL(path.join(pluginsDir, file)).href);
-      const plugin = mod.default;
-      if (plugin) plugins.set(file, plugin);
+      const mod = await import(`${pathToFileURL(path.join(pluginsFolder, file)).href}?t=${Date.now()}`);
+      if (mod.default) plugins.set(file, mod.default);
     } catch (e) {
       console.error(`Error cargando plugin ${file}:`, e.message);
     }
   }
-  console.log(`✅ ${plugins.size} plugins cargados correctamente.`);
 };
 
-const askQuestion = (q) =>
-  new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(q, (ans) => {
-      rl.close();
-      resolve(ans.trim());
-    });
-  });
+global.reloadPlugins = loadPlugins;
 
-let activeSock = null;
-let retryCount = 0;
+const question = (text) => {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => rl.question(text, (ans) => { rl.close(); resolve(ans); }));
+};
+
+const unwrapMsg = (msg) => {
+  let m = msg?.message;
+  while (m?.ephemeralMessage || m?.viewOnceMessage || m?.viewOnceMessageV2) {
+    m = (m.ephemeralMessage || m.viewOnceMessage || m.viewOnceMessageV2).message;
+  }
+  return m;
+};
+
+const getText = (msg) => {
+  const m = unwrapMsg(msg);
+  if (!m) return '';
+  return (
+    m.conversation ||
+    m.extendedTextMessage?.text ||
+    m.imageMessage?.caption ||
+    m.videoMessage?.caption ||
+    m.buttonsResponseMessage?.selectedButtonId ||
+    m.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    m.templateButtonReplyMessage?.selectedId ||
+    ''
+  );
+};
+const normPhone = (n) => {
+  if (!n) return '';
+  if (n.startsWith('521') && n.length === 13) return '52' + n.slice(3);
+  if (n.startsWith('571') && n.length === 13) return '57' + n.slice(3);
+  return n;
+};
+
+const ownerNums = new Set(
+  (global.owner || []).map((v) => normPhone(global.cleanId(Array.isArray(v) ? v[0] : v))).filter(Boolean)
+);
 
 async function startBot() {
-  await loadPlugins();
-
-  if (activeSock) {
-    try {
-      activeSock.ev.removeAllListeners();
-      activeSock.ws?.close();
-    } catch {}
-  }
-
-  const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
-  const { version } = await fetchLatestBaileysVersion();
-
-  const usePairing = process.argv.includes('--pairing-code') || process.env.PAIRING_NUMBER;
-  let phoneNumber = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '');
-
-  if (usePairing && !state.creds.registered && !phoneNumber) {
-    phoneNumber = (await askQuestion('📱 Ingresa tu número de WhatsApp (ej. 521234567890): ')).replace(/[^0-9]/g, '');
-  }
+  if (!plugins.size) await loadPlugins();
+  const { state, saveCreds } = await useMultiFileAuthState(sessionFolder);
+  const { version } = await Promise.race([
+    fetchLatestBaileysVersion(),
+    new Promise((res) => setTimeout(() => res({ version: [2, 3000, 1024822828] }), 3000)),
+  ]);
 
   const conn = makeWASocket({
     version,
     logger,
-    printQRInTerminal: !usePairing,
-    auth: {
-      creds: state.creds,
-      keys: makeCacheableSignalKeyStore(state.keys, logger),
-    },
-    browser: ['Ubuntu', 'Chrome', '20.0.04'],
-    markOnlineOnConnect: false,
-    generateHighQualityLinkPreview: false,
+    printQRInTerminal: false,
+    browser: Browsers.macOS('Chrome'),
+    auth: state,
+    fireInitQueries: true,
     syncFullHistory: false,
-    getMessage: async () => undefined,
+    generateHighQualityLinkPreview: false,
+    shouldSyncHistoryMessage: () => false,
+    markOnlineOnConnect: false,
+    cachedGroupMetadata: async (jid) => groupCache.get(jid)?.data,
   });
 
-  activeSock = conn;
-
-  if (usePairing && !state.creds.registered && phoneNumber) {
+  if (!conn.authState.creds.registered) {
+    let phoneNumber = (global.botNumber || '').replace(/\D/g, '');
+    if (!phoneNumber || phoneNumber === '5210000000000') {
+      phoneNumber = (await question('Ingresa el número del bot (ej. 5210000000000): ')).replace(/\D/g, '');
+    }
     setTimeout(async () => {
       try {
         const code = await conn.requestPairingCode(phoneNumber);
@@ -215,6 +218,7 @@ async function startBot() {
       retryCount = 0;
       console.log('🤖 TheMystic-Bot-MD-Lite conectado y listo.');
     } else if (connection === 'close') {
+      conn.ev.removeAllListeners();
       const statusCode = new Boom(lastDisconnect?.error)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
         console.log('❌ Sesión cerrada. Borra la carpeta de sesión y vuelve a vincular.');
@@ -227,229 +231,185 @@ async function startBot() {
       }
     }
   });
-  const getAdminMentions = async (groupId) => {
-    const meta = await global.getGroupMetadata(conn, groupId);
-    const admins = (meta?.participants || []).filter((p) => p.admin === 'admin' || p.admin === 'superadmin');
-    const jids = admins.map((a) => a.id);
-    const tags = admins.map((a) => `@${global.cleanId(a.id)}`).join(' ');
-    return { jids, tags };
-  };
 
   conn.ev.on('groups.update', async (updates) => {
     for (const update of updates) {
       if (!update.id) continue;
-      global.invalidateGroupCache(update.id);
-      const chat = global.db.chats[update.id];
-      if (!chat?.detect) continue;
-
-      const { jids, tags } = await getAdminMentions(update.id);
-      const actor = update.author ? `@${global.cleanId(update.author)}` : 'Un administrador';
-      const mentions = [...new Set([...jids, ...(update.author ? [update.author] : [])])];
-
-      let msgText = '';
-      if (update.subject) msgText = `📝 ${actor} cambió el nombre del grupo a:\n*${update.subject}*`;
-      else if (update.desc !== undefined) msgText = `📄 ${actor} actualizó la descripción del grupo.`;
-      else if (update.announce !== undefined)
-        msgText = update.announce ? `🔒 ${actor} cerró el grupo (solo admins).` : `🔓 ${actor} abrió el grupo para todos.`;
-      else if (update.restrict !== undefined)
-        msgText = update.restrict
-          ? `⚙️ ${actor} restringió la edición de info del grupo.`
-          : `⚙️ ${actor} permitió editar la info del grupo.`;
-
-      if (msgText) {
-        await conn
-          .sendMessage(update.id, {
-            text: `${msgText}${tags ? `\n\n👮 Admins: ${tags}` : ''}`,
-            mentions,
-          })
-          .catch(() => {});
-      }
+      groupCache.delete(update.id);
+      if (!global.db.chats[update.id]?.detect) continue;
+      try {
+        if (update.subject) {
+          await conn.sendMessage(update.id, { text: `📝 *Nombre del grupo actualizado a:*\n${update.subject}` });
+        } else if (update.desc !== undefined) {
+          await conn.sendMessage(update.id, { text: `📄 *Descripción del grupo actualizada.*` });
+        } else if (update.announce !== undefined) {
+          await conn.sendMessage(update.id, {
+            text: update.announce ? '🔒 *Grupo cerrado.* Solo administradores pueden escribir.' : '🔓 *Grupo abierto.* Todos los miembros pueden escribir.',
+          });
+        }
+      } catch {}
     }
   });
 
-  conn.ev.on('group-participants.update', async ({ id, participants, action, author }) => {
-    global.invalidateGroupCache(id);
-    const chat = global.db.chats[id];
-    if (!chat?.detect) return;
-
-    const { jids, tags } = await getAdminMentions(id);
-    const actor = author ? `@${global.cleanId(author)}` : 'Un administrador';
-
-    for (const user of participants) {
-      const userTag = `@${global.cleanId(user)}`;
-      const mentions = [...new Set([...jids, user, ...(author ? [author] : [])])];
-      let msgText = '';
-
-      if (action === 'promote') msgText = `⬆️ ${actor} ascendió a admin a ${userTag}.`;
-      else if (action === 'demote') msgText = `⬇️ ${actor} quitó admin a ${userTag}.`;
-      else if (action === 'remove' && author && author !== user) msgText = `👢 ${actor} eliminó a ${userTag} del grupo.`;
-
-      if (msgText) {
-        await conn
-          .sendMessage(id, {
-            text: `${msgText}${tags ? `\n\n👮 Admins: ${tags}` : ''}`,
-            mentions,
-          })
-          .catch(() => {});
+  conn.ev.on('group-participants.update', async ({ id, participants, action }) => {
+    groupCache.delete(id);
+    if (!global.db.chats[id]?.detect) return;
+    try {
+      for (const p of participants) {
+        const num = global.cleanId(p);
+        const tag = `@${num}`;
+        if (action === 'promote') {
+          await conn.sendMessage(id, { text: `👑 ${tag} ahora es administrador del grupo.`, mentions: [p] });
+        } else if (action === 'demote') {
+          await conn.sendMessage(id, { text: `📉 ${tag} dejó de ser administrador del grupo.`, mentions: [p] });
+        }
       }
-    }
+    } catch {}
   });
 
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
-
     for (const msg of messages) {
       if (!msg.message) continue;
-      if (msg.key.remoteJid === 'status@broadcast') continue;
+      if (msg.key?.remoteJid === 'status@broadcast') continue;
 
       const receivedAt = performance.now();
-      const from = msg.key.remoteJid;
-      const isGroup = from.endsWith('@g.us');
-      const sender = isGroup ? msg.key.participant || from : from;
+      const chatId = msg.key.remoteJid;
+      const isGroup = chatId.endsWith('@g.us');
+      const sender = msg.key.fromMe
+        ? jidNormalizedUser(conn.user.id)
+        : isGroup
+        ? jidNormalizedUser(msg.key.participant)
+        : jidNormalizedUser(chatId);
 
-      const normPhone = (n) => {
-        if (!n) return '';
-        if (n.startsWith('521') && n.length === 13) return '52' + n.slice(3);
-        if (n.startsWith('571') && n.length === 13) return '57' + n.slice(3);
-        return n;
-      };
-      const ownerNums = new Set(
-        (global.owner || []).map((v) => normPhone(global.cleanId(Array.isArray(v) ? v[0] : v))).filter(Boolean)
-      );
-      const botNum = normPhone(global.cleanId(conn.user?.id));
-      const botLid = global.cleanId(conn.user?.lid);
       const senderNum = normPhone(global.cleanId(sender));
       const realJid = msg.key.participantAlt || msg.key.remoteJidAlt || sender;
       const realNum = normPhone(global.cleanId(realJid));
+      const botNormNum = normPhone(global.cleanId(conn.user?.id));
+      const botRawLid = global.cleanId(conn.user?.lid);
+
       const isOwner =
         msg.key.fromMe ||
-        (botNum && (senderNum === botNum || realNum === botNum)) ||
-        (botLid && (senderNum === botLid || realNum === botLid)) ||
+        (botNormNum && (senderNum === botNormNum || realNum === botNormNum)) ||
+        (botRawLid && (senderNum === botRawLid || realNum === botRawLid)) ||
         ownerNums.has(senderNum) ||
         ownerNums.has(realNum);
 
-      if (global.opts.self && !isOwner) continue;
-      if (global.opts.gconly && !isGroup && !isOwner) continue;
-      if (global.opts.pconly && isGroup && !isOwner) continue;
-      const body =
-        msg.message.conversation ||
-        msg.message.extendedTextMessage?.text ||
-        msg.message.imageMessage?.caption ||
-        msg.message.videoMessage?.caption ||
-        msg.message.buttonsResponseMessage?.selectedButtonId ||
-        msg.message.listResponseMessage?.singleSelectReply?.selectedRowId ||
-        '';
+      const chat = (global.db.chats[chatId] ||= {
+        isBanned: false,
+        antilink: false,
+        antilink2: false,
+        allowbrawl: false,
+        detect: false,
+        antitoxic: false,
+        modoadmin: false,
+      });
+      const user = (global.db.users[sender] ||= { warn: 0, banned: false });
+      const settings = global.db.settings;
 
-      if (!global.db.users[sender]) {
-        global.db.users[sender] = {
-          exp: 0,
-          limit: 10,
-          money: 0,
-          warn: 0,
-          banned: false,
-          registered: false,
-          name: msg.pushName || '',
-        };
-        global.saveDB();
-      }
-      if (isGroup && !global.db.chats[from]) {
-        global.db.chats[from] = {
-          isBanned: false,
-          antilink: false,
-          antilink2: false,
-          allowbrawl: false,
-          detect: false,
-          antitoxic: false,
-          modoadmin: false,
-        };
-        global.saveDB();
-      }
+      if (settings.self && !isOwner) continue;
+      if (!isGroup && settings.antiprivado && !isOwner) continue;
+      if (!isGroup && settings.gconly && !isOwner) continue;
+      if (isGroup && settings.pconly && !isOwner) continue;
+      if (user.banned && !isOwner) continue;
+      const body = getText(msg);
+      const rawMsg = unwrapMsg(msg);
+      const contextInfo =
+        rawMsg?.extendedTextMessage?.contextInfo ||
+        rawMsg?.imageMessage?.contextInfo ||
+        rawMsg?.videoMessage?.contextInfo ||
+        {};
 
-      const user = global.db.users[sender];
-      const chat = isGroup ? global.db.chats[from] : {};
-
-      if (global.opts.antiprivado && !isGroup && !isOwner && !msg.key.fromMe) {
-        await conn.updateBlockStatus(sender, 'block').catch(() => {});
-        continue;
-      }
-
+      let groupMetadata = null;
       let isAdmin = false;
       let isBotAdmin = false;
-      let groupMetadata = null;
 
       if (isGroup) {
-        groupMetadata = await global.getGroupMetadata(conn, from);
-        const participants = groupMetadata?.participants || [];
-        const rawBotNum = global.cleanId(conn.user?.id);
-        const rawBotLid = global.cleanId(conn.user?.lid);
-        const rawSenderNum = global.cleanId(sender);
-        const rawRealNum = global.cleanId(realJid);
+        groupMetadata = await global.getGroupMetadata(conn, chatId);
+        if (groupMetadata?.participants) {
+          const botNum = global.cleanId(conn.user?.id);
+          const botLid = global.cleanId(conn.user?.lid);
+          const rawSender = global.cleanId(sender);
+          const rawReal = global.cleanId(realJid);
 
-        for (const p of participants) {
-          const pNum = global.cleanId(p.id);
-          const adminFlag = p.admin === 'admin' || p.admin === 'superadmin';
-          if (pNum === rawSenderNum || pNum === rawRealNum) isAdmin = adminFlag;
-          if ((rawBotNum && pNum === rawBotNum) || (rawBotLid && pNum === rawBotLid)) isBotAdmin = adminFlag;
+          for (const p of groupMetadata.participants) {
+            if (p.admin !== 'admin' && p.admin !== 'superadmin') continue;
+            const pId = global.cleanId(p.id);
+            const pLid = global.cleanId(p.lid);
+            const pJid = global.cleanId(p.jid);
+
+            if (
+              (rawSender && (pId === rawSender || pLid === rawSender || pJid === rawSender)) ||
+              (rawReal && (pId === rawReal || pLid === rawReal || pJid === rawReal))
+            ) {
+              isAdmin = true;
+            }
+            if (
+              (botNum && (pId === botNum || pLid === botNum || pJid === botNum)) ||
+              (botLid && (pId === botLid || pLid === botLid || pJid === botLid))
+            ) {
+              isBotAdmin = true;
+            }
+          }
         }
       }
 
       const m = {
         key: msg.key,
         message: msg.message,
-        chat: from,
+        chat: chatId,
         sender,
-        pushName: msg.pushName || 'Usuario',
+        pushName: msg.pushName || '',
+        fromMe: msg.key.fromMe,
         text: body,
         isGroup,
-        quoted: msg.message.extendedTextMessage?.contextInfo?.quotedMessage
+        receivedAt,
+        mentionedJid: contextInfo.mentionedJid || [],
+        quoted: contextInfo.quotedMessage
           ? {
               key: {
-                remoteJid: from,
+                remoteJid: chatId,
                 fromMe: false,
-                id: msg.message.extendedTextMessage.contextInfo.stanzaId,
-                participant: msg.message.extendedTextMessage.contextInfo.participant,
+                id: contextInfo.stanzaId,
+                participant: contextInfo.participant,
               },
-              message: msg.message.extendedTextMessage.contextInfo.quotedMessage,
-              sender: msg.message.extendedTextMessage.contextInfo.participant,
+              message: contextInfo.quotedMessage,
+              sender: jidNormalizedUser(contextInfo.participant),
             }
           : null,
-        reply: (txt, opts = {}) => conn.sendMessage(from, { text: txt, ...opts }, { quoted: msg }),
+        reply: (text, options = {}) => conn.sendMessage(chatId, { text, ...options }, { quoted: msg }),
       };
 
       const ctx = {
         conn,
         m,
-        text: body,
-        args: [],
-        command: '',
-        usedPrefix: '',
         isOwner,
         isAdmin,
         isBotAdmin,
         groupMetadata,
-        user,
         chat,
-        sender,
-        from,
-        isGroup,
-        receivedAt,
+        user,
+        settings,
+        getGroupMetadata: (jid) => global.getGroupMetadata(conn, jid),
+        cleanId: global.cleanId,
+        getTargetUser: global.getTargetUser,
       };
 
-      let blockedByBefore = false;
+      let blocked = false;
       for (const plugin of plugins.values()) {
         if (typeof plugin.before === 'function') {
           try {
-            const stop = await plugin.before(m, ctx);
-            if (stop === true) {
-              blockedByBefore = true;
+            if ((await plugin.before(m, ctx)) === true) {
+              blocked = true;
               break;
             }
-          } catch (e) {
-            console.error('Error en plugin.before:', e.message);
-          }
+          } catch {}
         }
       }
-      if (blockedByBefore) continue;
+      if (blocked) continue;
+
+      if (chat.isBanned && !isOwner) continue;
+      if (isGroup && chat.modoadmin && !isAdmin && !isOwner) continue;
 
       const prefixMatch = global.prefix.exec(body);
       if (!prefixMatch) continue;
@@ -460,27 +420,16 @@ async function startBot() {
       const command = (rawCmd || '').toLowerCase();
       if (!command) continue;
 
-      if (chat?.isBanned && !isOwner && command !== 'unbanchat') continue;
-      if (user?.banned && !isOwner) continue;
-      if (chat?.modoadmin && isGroup && !isAdmin && !isOwner) continue;
-
-      ctx.command = command;
-      ctx.usedPrefix = usedPrefix;
-      ctx.args = args;
-      ctx.text = args.join(' ');
-
       for (const plugin of plugins.values()) {
-        const exec = typeof plugin === 'function' ? plugin : plugin.run;
-        if (typeof exec !== 'function') continue;
-
-        let match = false;
-        if (plugin.command instanceof RegExp) match = plugin.command.test(command);
-        else if (Array.isArray(plugin.command)) match = plugin.command.includes(command);
-        else if (typeof plugin.command === 'string') match = plugin.command === command;
+        const match = plugin.command instanceof RegExp
+          ? plugin.command.test(command)
+          : Array.isArray(plugin.command)
+          ? plugin.command.includes(command)
+          : plugin.command === command;
 
         if (!match) continue;
 
-        if (plugin.owner && !isOwner) {
+        if ((plugin.rowner || plugin.owner) && !isOwner) {
           await m.reply('⚠️ Este comando es exclusivo para el propietario.');
           break;
         }
@@ -493,19 +442,19 @@ async function startBot() {
           break;
         }
         if (plugin.admin && !isAdmin && !isOwner) {
-          await m.reply('⚠️ Este comando es exclusivo para administradores.');
+          await m.reply('⚠️ Este comando es exclusivo para administradores del grupo.');
           break;
         }
         if (plugin.botAdmin && !isBotAdmin) {
-          await m.reply('⚠️ Necesito ser administrador del grupo para ejecutar esto.');
+          await m.reply('⚠️ Necesito ser administrador del grupo para ejecutar este comando.');
           break;
         }
 
         try {
-          await exec(m, ctx);
-        } catch (e) {
-          console.error(`Error ejecutando comando .${command}:`, e);
-          await m.reply(`❌ Ocurrió un error al ejecutar *.${command}*.`).catch(() => {});
+          const exec = typeof plugin === 'function' ? plugin : plugin.run;
+          await exec(m, { ...ctx, args, text: args.join(' '), command, usedPrefix });
+        } catch (err) {
+          console.error(`Error en comando ${command}:`, err.message);
         }
         break;
       }
@@ -513,7 +462,4 @@ async function startBot() {
   });
 }
 
-startBot().catch((e) => {
-  console.error('Error fatal al iniciar el bot:', e);
-  process.exit(1);
-});
+startBot();
