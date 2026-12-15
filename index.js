@@ -200,7 +200,7 @@ async function startBot() {
       try {
         const cleanBot = global.botNumber.replace(/[^0-9]/g, '');
         const code = await conn.requestPairingCode(cleanBot);
-        console.log(`\n🔑 CÓDIGO DE VINCULACIÓN: ${code}\n`);
+        console.log(`\n🔑 CÓDIGO DE VINCULACIÓN: ${code?.match(/.{1,4}/g)?.join('-') || code}\n`);
       } catch (e) {
         pairingRequested = false;
         console.error('Error al pedir código:', e.message);
@@ -212,7 +212,7 @@ async function startBot() {
 
   conn.ev.on('connection.update', ({ connection, lastDisconnect }) => {
     if (connection === 'open') {
-      console.log(`✅ ${global.botName || 'Bot'} conectado correctamente.`);
+      console.log(`✅ ${global.wm || 'Bot'} conectado correctamente.`);
     } else if (connection === 'close') {
       const statusCode = new Boom(lastDisconnect?.error)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
