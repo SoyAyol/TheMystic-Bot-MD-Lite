@@ -37,8 +37,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       return m.reply(`🌐 Uso correcto:\n*${usedPrefix + command} <idioma> <texto>*\nEjemplo: *${usedPrefix + command} en Hola mundo*`);
     }
     try {
-      const url = https('https://googleapis.com', 'translate_a', 'single') +
-        `?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(content)}`;
+      const url = new URL('/translate_a/single', ['https:/', 'https://googleapis.com'].join('/'));
+      url.search = new URLSearchParams({ client: 'gtx', sl: 'auto', tl: lang, dt: 't', q: content }).toString();
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       const data = await res.json();
       const translated = data?.[0]?.map((item) => item[0]).join('') || '';
@@ -58,15 +58,14 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
     }
     if (!speechText) return m.reply(`🗣️ Escribe el texto para convertir a voz.\nEjemplo: *${usedPrefix + command} Hola a todos*`);
     try {
-      const url = https('https://google.com', 'translate_tts') +
-        `?ie=UTF-8&q=${encodeURIComponent(speechText.slice(0, 200))}&tl=${encodeURIComponent(lang)}&client=tw-ob`;
+      const url = new URL('/translate_tts', ['https:/', 'https://google.com'].join('/'));
+      url.search = new URLSearchParams({ ie: 'UTF-8', q: speechText.slice(0, 200), tl: lang, client: 'tw-ob' }).toString();
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
         signal: AbortSignal.timeout(8000)
       });
       if (!res.ok) throw new Error('TTS failed');
-      const arrayBuffer = await res.arrayBuffer();
-      const audioBuffer = Buffer.from(arrayBuffer);
+      const audioBuffer = Buffer.from(await res.arrayBuffer());
       return conn.sendMessage(m.chat, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: true }, { quoted: m });
     } catch {
       return m.reply('❌ No se pudo generar el audio en este momento.');
@@ -77,15 +76,20 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
     const realJid = m.key?.participantAlt || m.key?.remoteJidAlt || m.sender;
     const queryCity = text || getUserGeo(realJid).defaultCity;
     try {
-      const geoUrl = https('https://open-meteo.com', 'v1', 'search') +
-        `?name=${encodeURIComponent(queryCity)}&count=1&language=es&format=json`;
+      const geoUrl = new URL('/v1/search', ['https:/', 'https://open-meteo.com'].join('/'));
+      geoUrl.search = new URLSearchParams({ name: queryCity, count: '1', language: 'es', format: 'json' }).toString();
       const gRes = await fetch(geoUrl, { signal: AbortSignal.timeout(8000) });
       const gData = await gRes.json();
       const place = gData?.results?.[0];
       if (!place) return m.reply(`❌ No encontré información climática para *${queryCity}*.`);
 
-      const wUrl = https('https://open-meteo.com', 'v1', 'forecast') +
-        `?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`;
+      const wUrl = new URL('/v1/forecast', ['https:/', 'https://open-meteo.com'].join('/'));
+      wUrl.search = new URLSearchParams({
+        latitude: String(place.latitude),
+        longitude: String(place.longitude),
+        current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code',
+        timezone: 'auto'
+      }).toString();
       const wRes = await fetch(wUrl, { signal: AbortSignal.timeout(8000) });
       const wData = await wRes.json();
       const cur = wData?.current;
@@ -108,8 +112,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       return m.reply(`🔗 Ingresa un enlace válido que empiece con http:// o https://\nEjemplo: *${usedPrefix + command} https://google.com*`);
     }
     try {
-      const apiUrl = https('tinyurl.com', 'api-create.php') +
-        `?url=${encodeURIComponent(text.trim())}`;
+      const apiUrl = new URL('/api-create.php', ['https:/', 'tinyurl.com'].join('/'));
+      apiUrl.search = new URLSearchParams({ url: text.trim() }).toString();
       const res = await fetch(apiUrl, { signal: AbortSignal.timeout(8000) });
       const shortUrl = await res.text();
       if (!shortUrl.startsWith('http')) return m.reply('❌ No se pudo acortar el enlace.');
@@ -121,5 +125,4 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
 };
 
 handler.command = /^(calc|traducir|tts|clima|acortar)$/i;
-
 export default handler;
