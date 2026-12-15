@@ -1,7 +1,5 @@
 import { getUserGeo } from '../lib/geo.js';
 
-const https = (host, ...paths) => `https://${host}/${paths.join('/')}`;
-
 const safeMathEval = (expr) => {
   const clean = expr
     .replace(/×/g, '*')
