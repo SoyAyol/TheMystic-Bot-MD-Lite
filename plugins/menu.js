@@ -3,7 +3,7 @@ import { getUserLocalDateTime } from '../lib/geo.js';
 export default {
   command: new Array('menu'),
   run: async ({ conn, m, chat, sender, usedPrefix: p }) => {
-    const realJid = m.key.participantAlt || m.key.remoteJidAlt || sender;
+    const realJid = m.key.participantAlt || m.key.remoteJidAlt || m.sender;
     const { fecha, hora } = getUserLocalDateTime(realJid);
     const u = process.uptime() | 0;
 
