@@ -170,6 +170,15 @@ const normPhone = (n) => {
   return n;
 };
 
+const resolveLidToNum = async (conn, jid) => {
+  if (!jid || !jid.endsWith('@lid')) return '';
+  try {
+    const pn = await conn.signalRepository?.lidMapping?.getPNForLID?.(jid);
+    if (pn) return normPhone(global.cleanId(pn));
+  } catch {}
+  return '';
+};
+
 const ownerNums = new Set(
   (global.owner || []).map((v) => normPhone(global.cleanId(Array.isArray(v) ? v[0] : v))).filter(Boolean)
 );
