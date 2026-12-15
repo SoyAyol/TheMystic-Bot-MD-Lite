@@ -230,20 +230,20 @@ export default {
         return conn.sendMessage(chat, { text: msg.trim(), mentions: picked }, { quoted: m });
       }
 
-      case 'ttt': {
+      case 'gato': {
         if (!isGroup) return reply('*[ ⚠️ ] Este comando solo funciona en grupos.*');
-        const existing = tttGames.get(chat);
+        const existing = gatoGames.get(chat);
 
         if (existing) {
-          if (existing.state === 'PLAYING') {
-            return reply(`*[ ⚠️ ] Ya hay una partida en curso en este grupo.*\nUsa *${usedPrefix}delttt* para cancelarla.`);
+          if (existing.state === 'JUGANDO') {
+            return reply(`*[ ⚠️ ] Ya hay una partida en curso en este grupo.*\nUsa *${usedPrefix}delgato* para cancelarla.`);
           }
           if (global.cleanId(existing.playerX) === global.cleanId(sender)) {
-            return reply(`*[ ℹ️ ] Ya creaste la sala.*\nEsperando a que otro jugador escriba *${usedPrefix}ttt* para unirse.`);
+            return reply(`*[ ℹ️ ] Ya creaste la sala.*\nEsperando a que otro jugador escriba *${usedPrefix}gato* para unirse.`);
           }
 
           existing.playerO = sender;
-          existing.state = 'PLAYING';
+          existing.state = 'JUGANDO';
           existing.turn = 'X';
 
           return conn.sendMessage(
@@ -262,8 +262,8 @@ export default {
           );
         }
 
-        tttGames.set(chat, {
-          state: 'WAITING',
+        gatoGames.set(chat, {
+          state: 'ESPERANDO',
           playerX: sender,
           playerO: null,
           board: Array(9).fill(null),
@@ -277,16 +277,16 @@ export default {
               `🎮 *SALA DE TRES EN RAYA CREADA*\n\n` +
               `▸ ❌ *Jugador 1:* @${global.cleanId(sender)}\n` +
               `▸ ⭕ *Jugador 2:* _Esperando..._\n\n` +
-              `Escribe *${usedPrefix}ttt* para unirte a la partida.`,
+              `Escribe *${usedPrefix}gato* para unirte a la partida.`,
             mentions: [sender],
           },
           { quoted: m }
         );
       }
 
-      case 'delttt': {
+      case 'delgato': {
         if (!isGroup) return reply('*[ ⚠️ ] Este comando solo funciona en grupos.*');
-        const existing = tttGames.get(chat);
+        const existing = gatoGames.get(chat);
 
         if (!existing) return reply('*[ ℹ️ ] No hay ninguna partida de Tres en Raya activa en este grupo.*');
 
@@ -299,7 +299,7 @@ export default {
           return reply('*[ ⚠️ ] Solo los jugadores de la partida o un administrador pueden cancelarla.*');
         }
 
-        tttGames.delete(chat);
+        gatoGames.delete(chat);
         return reply('🗑️ *Partida de Tres en Raya eliminada.*');
       }
     }
