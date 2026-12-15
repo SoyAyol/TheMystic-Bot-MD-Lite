@@ -216,7 +216,7 @@ async function startBot() {
   conn.ev.on('connection.update', ({ connection, lastDisconnect }) => {
     if (connection === 'open') {
       retryCount = 0;
-      console.log('🤖 TheMystic-Bot-MD-Lite conectado y listo.');
+      console.log('[ ✅ ] TheMystic-Bot-MD-Lite conectado éxitosamente.');
     } else if (connection === 'close') {
       conn.ev.removeAllListeners();
       const statusCode = new Boom(lastDisconnect?.error)?.output?.statusCode;
