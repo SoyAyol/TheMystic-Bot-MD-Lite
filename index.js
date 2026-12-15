@@ -476,5 +476,10 @@ let isAdmin = false;
         } catch (err) {
           console.error(`Error en comando ${command}:`, err.message);
         }
+        break;
+      }
+    }
+  });
+}
 
 startBot();
