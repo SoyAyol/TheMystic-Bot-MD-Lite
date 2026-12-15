@@ -61,16 +61,20 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       const url = new URL('/translate_tts', 'https://' + host);
       url.search = new URLSearchParams({ ie: 'UTF-8', q: speechText.slice(0, 200), tl: lang, client: 'tw-ob' }).toString();
       const res = await fetch(url, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
         signal: AbortSignal.timeout(8000)
       });
       if (!res.ok) throw new Error('TTS failed');
       const audioBuffer = Buffer.from(await res.arrayBuffer());
-      return conn.sendMessage(m.chat, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: true }, { quoted: m });
+      if (!audioBuffer.length || audioBuffer.subarray(0, 15).toString().includes('<!DOCTYPE')) {
+        throw new Error('Invalid audio');
+      }
+      return conn.sendMessage(m.chat, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
     } catch {
       return m.reply('❌ No se pudo generar el audio en este momento.');
     }
   }
+
 
   if (cmd === 'clima') {
     const realJid = m.key?.participantAlt || m.key?.remoteJidAlt || m.sender;
