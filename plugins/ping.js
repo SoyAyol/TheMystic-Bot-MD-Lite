@@ -8,8 +8,8 @@ function formatUptime(seconds) {
 }
 
 export default {
-  command: ['ping', 'estado', 'info'],
-  run: async ({ reply, receivedAt }) => {
+  command: ['ping'],
+  run: async (m, { receivedAt }) => {
     const start = receivedAt ?? performance.now();
     const ramMB = (process.memoryUsage().rss / 1048576).toFixed(2);
     const uptime = formatUptime(process.uptime());
@@ -23,6 +23,6 @@ export default {
       `│ 💻 *Plataforma:* ${os.platform()}\n` +
       `╰─────────────────────────┘`;
 
-    await reply(text);
+    await m.reply(text);
   }
 };
