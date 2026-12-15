@@ -15,17 +15,12 @@ const EIGHT_BALL = [
 const PPT_OPTIONS = ['piedra', 'papel', 'tijera'];
 
 const NUM_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
-const WIN_LINES = [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
+const WIN_LINES = [, [3, 4, 5], [6, 7, 8],
+, [1, 4, 7], [2, 5, 8],
+, [2, 4, 6],
 ];
 
-const tttGames = new Map();
+const gatoGames = new Map();
 
 const renderBoard = (board) => {
   const cells = board.map((v, i) => (v === 'X' ? '❌' : v === 'O' ? '⭕' : NUM_EMOJIS[i]));
@@ -40,11 +35,11 @@ const checkWinner = (board) => {
 };
 
 export default {
-  command: new Array('ppt', 'dado', 'moneda', 'pregunta', 'amor', 'ship', 'top', 'gato', 'delgato'),
+  command: ['ppt', 'dado', 'moneda', 'pregunta', 'amor', 'ship', 'top', 'gato', 'delgato'],
 
   async before(m, { conn }) {
     if (!m.isGroup) return false;
-    const game = tttGames.get(m.chat);
+    const game = gatoGames.get(m.chat);
     if (!game || game.state !== 'PLAYING') return false;
 
     const raw = (m.text || '').trim();
@@ -66,7 +61,7 @@ export default {
 
     if (result === 'X' || result === 'O') {
       const winner = result === 'X' ? game.playerX : game.playerO;
-      tttGames.delete(m.chat);
+      gatoGames.delete(m.chat);
       await conn.sendMessage(
         m.chat,
         {
@@ -82,7 +77,7 @@ export default {
     }
 
     if (result === 'DRAW') {
-      tttGames.delete(m.chat);
+      gatoGames.delete(m.chat);
       await conn.sendMessage(
         m.chat,
         {
@@ -164,8 +159,7 @@ export default {
       }
 
       case 'amor': {
-        const mentioned = m.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
-        const target = mentioned || m.message?.extendedTextMessage?.contextInfo?.participant;
+        const target = global.getTargetUser(m, args);
         if (!target) return reply(`*[ ℹ️ ] Menciona o responde a alguien:* ${usedPrefix}${command} @usuario`);
         const pct = (Math.random() * 101) | 0;
         return conn.sendMessage(
@@ -181,7 +175,7 @@ export default {
       case 'ship': {
         if (!isGroup) return reply('*[ ⚠️ ] Este comando solo funciona en grupos.*');
         const meta = await global.getGroupMetadata(conn, chat);
-        const members = (meta?.participants || new Array()).map((p) => p.id);
+        const members = (meta?.participants || []).map((p) => p.id);
         if (members.length < 2) return reply('*[ ⚠️ ] Se necesitan al menos 2 miembros en el grupo.*');
 
         const i1 = (Math.random() * members.length) | 0;
@@ -209,11 +203,11 @@ export default {
         if (!isGroup) return reply('*[ ⚠️ ] Este comando solo funciona en grupos.*');
         if (!text) return reply(`*[ ℹ️ ] Uso:* ${usedPrefix}top <categoría>`);
         const meta = await global.getGroupMetadata(conn, chat);
-        const pool = (meta?.participants || new Array()).map((p) => p.id);
+        const pool = (meta?.participants || []).map((p) => p.id);
         if (!pool.length) return reply('*[ ⚠️ ] No se pudieron obtener los participantes del grupo.*');
 
         const count = Math.min(10, pool.length);
-        const picked = new Array();
+        const picked = [];
 
         for (let i = 0; i < count; i++) {
           const idx = (Math.random() * pool.length) | 0;
@@ -235,7 +229,7 @@ export default {
         const existing = gatoGames.get(chat);
 
         if (existing) {
-          if (existing.state === 'JUGANDO') {
+          if (existing.state === 'PLAYING') {
             return reply(`*[ ⚠️ ] Ya hay una partida en curso en este grupo.*\nUsa *${usedPrefix}delgato* para cancelarla.`);
           }
           if (global.cleanId(existing.playerX) === global.cleanId(sender)) {
@@ -243,7 +237,7 @@ export default {
           }
 
           existing.playerO = sender;
-          existing.state = 'JUGANDO';
+          existing.state = 'PLAYING';
           existing.turn = 'X';
 
           return conn.sendMessage(
@@ -263,7 +257,7 @@ export default {
         }
 
         gatoGames.set(chat, {
-          state: 'ESPERANDO',
+          state: 'WAITING',
           playerX: sender,
           playerO: null,
           board: Array(9).fill(null),
