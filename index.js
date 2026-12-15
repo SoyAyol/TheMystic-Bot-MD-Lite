@@ -373,7 +373,7 @@ async function startBot() {
           }
         }
 
-        const prefixes = global.prefix || ['.', '/', '#', '!'];
+const prefixes = Array.isArray(global.prefix) ? global.prefix : [global.prefix || '.'];
         const usedPrefix = prefixes.find((p) => textBody.startsWith(p));
         if (!usedPrefix) continue;
 
