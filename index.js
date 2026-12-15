@@ -288,7 +288,7 @@ async function startBot() {
       const botNormNum = normPhone(global.cleanId(conn.user?.id));
       const botRawLid = global.cleanId(conn.user?.lid);
 
-      const isOwner =
+      let isOwner =
         msg.key.fromMe ||
         (botNormNum && (senderNum === botNormNum || realNum === botNormNum)) ||
         (botRawLid && (senderNum === botRawLid || realNum === botRawLid)) ||
@@ -307,6 +307,26 @@ async function startBot() {
       const user = (global.db.users[sender] ||= { warn: 0, banned: false });
       const settings = global.db.settings;
 
+      let groupMetadata = null;
+      if (isGroup) {
+        groupMetadata = await global.getGroupMetadata(conn, chatId);
+        if (!isOwner && groupMetadata?.participants) {
+          const rawS = global.cleanId(sender);
+          const rawR = global.cleanId(realJid);
+          const participantObj = groupMetadata.participants.find(
+            (p) =>
+              (rawS && (global.cleanId(p.id) === rawS || global.cleanId(p.lid) === rawS)) ||
+              (rawR && (global.cleanId(p.id) === rawR || global.cleanId(p.lid) === rawR))
+          );
+          if (participantObj) {
+            const candidates = [participantObj.jid, participantObj.phoneNumber, participantObj.id]
+              .map((x) => normPhone(global.cleanId(x)))
+              .filter(Boolean);
+            if (candidates.some((num) => ownerNums.has(num))) isOwner = true;
+          }
+        }
+      }
+      
       if (settings.self && !isOwner) continue;
       if (!isGroup && settings.antiprivado && !isOwner) continue;
       if (!isGroup && settings.gconly && !isOwner) continue;
@@ -320,17 +340,8 @@ async function startBot() {
         rawMsg?.videoMessage?.contextInfo ||
         {};
 
-      let groupMetadata = null;
       let isAdmin = false;
       let isBotAdmin = false;
-
-      if (isGroup) {
-        groupMetadata = await global.getGroupMetadata(conn, chatId);
-        if (groupMetadata?.participants) {
-          const botNum = global.cleanId(conn.user?.id);
-          const botLid = global.cleanId(conn.user?.lid);
-          const rawSender = global.cleanId(sender);
-          const rawReal = global.cleanId(realJid);
 
           for (const p of groupMetadata.participants) {
             if (p.admin !== 'admin' && p.admin !== 'superadmin') continue;
