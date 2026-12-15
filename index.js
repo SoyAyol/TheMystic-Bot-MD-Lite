@@ -467,15 +467,14 @@ let isAdmin = false;
         }
 
         try {
+          if (command !== 'ping') {
+            await conn.sendPresenceUpdate('composing', chatId).catch(() => {});
+            await new Promise((r) => setTimeout(r, 600 + Math.floor(Math.random() * 600)));
+          }
           const exec = typeof plugin === 'function' ? plugin : plugin.run;
           await exec(m, { ...ctx, args, text: args.join(' '), command, usedPrefix });
         } catch (err) {
           console.error(`Error en comando ${command}:`, err.message);
         }
-        break;
-      }
-    }
-  });
-}
 
 startBot();
