@@ -45,7 +45,6 @@ export default {
 
 *❖─┅──┅〈 GRUPOS 〉*
 *┊»* ${p}tagall *<texto>*
-*┊»* ${p}hidetag *<texto>*
 *┊»* ${p}grupo *<abrir/cerrar>*
 *┊»* ${p}kick *<@usuario>*
 *┊»* ${p}promote *<@usuario>*
