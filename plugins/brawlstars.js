@@ -72,6 +72,7 @@ async function getTotalBrawlers() {
   }
   return totalBrawlersCache.count;
 }
+
 function formatRank(name, id, elo) {
   const label = (name && (RANKS_ES[name] || name)) || RANK_BY_ID[id] || '';
   if (!label || label === 'Sin rango') return elo > 0 ? `${elo} pts` : 'Sin rango';
@@ -80,18 +81,18 @@ function formatRank(name, id, elo) {
 
 export default {
   command: ['perfil', 'club'],
-  run: async ({ sender, args, usedPrefix, command, reply }) => {
+  run: async (m, { sender, args, usedPrefix, command }) => {
     if (!checkCooldown(sender)) return;
 
     try {
       if (command === 'perfil') {
         const tag = cleanTag(args[0]);
-        if (!tag) return reply(`[ ℹ️ ] Envia el TAG de la cuenta deseada, puedes encontrarlo en el perfil (Ejemplo: *${usedPrefix}${command} #PR9QR8GRG*).`);
+        if (!tag) return m.reply(`[ ℹ️ ] Envía el TAG de la cuenta deseada, puedes encontrarlo en el perfil (Ejemplo: *${usedPrefix}${command} #PR9QR8GRG*).`);
 
         const [res, total] = await Promise.all([fetchBrawl(`players/%23${tag}`), getTotalBrawlers()]);
-        if (res.status === 404) return reply('*[ ⚠️ ] Jugador no encontrado.* Verifica el TAG, puedes encontrarlo en tu perfil (Ejemplo: *#PR9QR8GRG*)');
-        if (res.status === 401 || res.status === 403) return reply('*[ ❌ ] Token de Brawl Stars inválido o sin configurar.*');
-        if (res.status !== 200) return reply('*[ ❌ ] No se pudo conectar con Brawl Stars en este momento.*');
+        if (res.status === 404) return m.reply('*[ ⚠️ ] Jugador no encontrado.* Verifica el TAG, puedes encontrarlo en tu perfil (Ejemplo: *#PR9QR8GRG*)');
+        if (res.status === 401 || res.status === 403) return m.reply('*[ ❌ ] Token de Brawl Stars inválido o sin configurar.*');
+        if (res.status !== 200) return m.reply('*[ ❌ ] No se pudo conectar con Brawl Stars en este momento.*');
 
         const p = res.data;
         const owned = Array.isArray(p.brawlers) ? p.brawlers.length : 0;
@@ -103,7 +104,7 @@ export default {
         );
         const club = p.club?.name ? `${p.club.name} (${p.club.tag})` : 'Sin club';
 
-        return reply(
+        return m.reply(
           `╭─〔 *PERFIL BRAWL STARS* 〕─┐\n` +
           `│ 👤 *Nombre:* ${p.name} (${p.tag})\n` +
           `│ 🏆 *Trofeos:* ${p.trophies} (Máx: ${p.highestTrophies})\n` +
@@ -121,19 +122,19 @@ export default {
 
       if (command === 'club') {
         const tag = cleanTag(args[0]);
-        if (!tag) return reply(`*[ ℹ️ ] Envia el TAG del club deseado, puedes encontrarlo en el club (Ejemplo: *${usedPrefix}${command} #82LJGUP2G*).`);
+        if (!tag) return m.reply(`*[ ℹ️ ] Envía el TAG del club deseado, puedes encontrarlo en el club (Ejemplo: *${usedPrefix}${command} #82LJGUP2G*).`);
 
         const res = await fetchBrawl(`clubs/%23${tag}`);
-        if (res.status === 404) return reply('*[ ⚠️ ] Club no encontrado.* Verifica el TAG, puedes encontrarlo en el club (Ejemplo: *#82LJGUP2G*).');
-        if (res.status === 401 || res.status === 403) return reply('*[ ❌ ] Token de Brawl Stars inválido o sin configurar.*');
-        if (res.status !== 200) return reply('*[ ❌ ] No se pudo conectar con Brawl Stars en este momento.*');
+        if (res.status === 404) return m.reply('*[ ⚠️ ] Club no encontrado.* Verifica el TAG, puedes encontrarlo en el club (Ejemplo: *#82LJGUP2G*).');
+        if (res.status === 401 || res.status === 403) return m.reply('*[ ❌ ] Token de Brawl Stars inválido o sin configurar.*');
+        if (res.status !== 200) return m.reply('*[ ❌ ] No se pudo conectar con Brawl Stars en este momento.*');
 
         const c = res.data;
         const members = Array.isArray(c.members) ? c.members.length : 0;
         const desc = (c.description || 'Sin descripción').slice(0, 120);
         const tipo = CLUB_TYPE[c.type] || c.type || 'Desconocido';
 
-        return reply(
+        return m.reply(
           `╭─〔 *CLUB BRAWL STARS* 〕─┐\n` +
           `│ 🛡️ *Club:* ${c.name} (${c.tag})\n` +
           `│ 🏆 *Trofeos:* ${c.trophies}\n` +
@@ -145,7 +146,7 @@ export default {
         );
       }
     } catch {
-      return reply('*[ ❌ ] Error de red al consultar Brawl Stars.*');
+      return m.reply('*[ ❌ ] Error de red al consultar Brawl Stars.*');
     }
   }
 };
