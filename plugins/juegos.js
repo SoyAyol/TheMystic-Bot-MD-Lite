@@ -40,7 +40,7 @@ const checkWinner = (board) => {
 };
 
 export default {
-  command: new Array('ppt', 'dado', 'moneda', 'pregunta', 'amor', 'ship', 'top', 'ttt', 'delttt'),
+  command: new Array('ppt', 'dado', 'moneda', 'pregunta', 'amor', 'ship', 'top', 'gato', 'delgato'),
 
   async before(m, { conn }) {
     if (!m.isGroup) return false;
