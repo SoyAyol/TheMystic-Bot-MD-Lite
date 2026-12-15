@@ -34,6 +34,7 @@ export default {
 *╰┅────────┅✦*
 
 *❖─┅──┅〈 JUEGOS 〉*
+*┊»* ${p}gato | ${p}delgato
 *┊»* ${p}ppt *<piedra/papel/tijera>*
 *┊»* ${p}dado | ${p}moneda
 *┊»* ${p}pregunta *<texto>*
