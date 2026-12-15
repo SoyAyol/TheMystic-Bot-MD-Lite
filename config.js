@@ -1,4 +1,6 @@
 global.owner = [
+  ['5210000000000', '👑 Propietario 👑', true],
+  ['5210000000000', 'Owner', true],
   ['5210000000000', 'Owner', true]
 ];
 
