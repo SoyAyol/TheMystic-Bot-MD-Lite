@@ -1,9 +1,4 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { limpiarSesion } from '../index.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default {
   command: [
@@ -27,7 +22,7 @@ export default {
   ],
   owner: true,
 
-    async run(m, { conn, command, args, text, usedPrefix, isGroup, isBotAdmin, groupMetadata, chat, sender, settings }) {
+  async run(m, { conn, command, args, text, usedPrefix, isGroup, isBotAdmin, groupMetadata, chat, sender, settings }) {
     switch (command) {
       case 'reiniciar': {
         await m.reply('🔄 Reiniciando el bot...');
@@ -107,11 +102,10 @@ export default {
         await m.reply('🔊 Chat reactivado. El bot volverá a responder en este grupo.');
         break;
       }
-
       case 'join': {
         const linkRegex = /chat\.whatsapp\.com\/([0-9A-Za-z]{20,24})/i;
         const match = (text || '').match(linkRegex);
-        if (!match) return m.reply(`⚠️ Ingresa un enlace válido de WhatsApp.\nEjemplo: *${usedPrefix}join https://whatsapp.com*`);
+        if (!match) return m.reply(`⚠️ Ingresa un enlace válido de WhatsApp.\nEjemplo: *${usedPrefix}join https://whatsapp.com...*`);
         try {
           await conn.groupAcceptInvite(match[1]);
           await m.reply('✅ Me uní al grupo correctamente.');
@@ -158,28 +152,30 @@ export default {
         if (!isBotAdmin) return m.reply('⚠️ Necesito ser administrador del grupo para darte admin.');
         const participants = groupMetadata?.participants || [];
         const selfId = global.cleanId(sender);
-        const selfAlt = global.cleanId(m.key.participantAlt || sender);
+        const selfAlt = global.cleanId(m.key.participantAlt || m.key.participantPn || sender);
         const ownerObj = participants.find(
           (p) =>
             global.cleanId(p.id) === selfId ||
             global.cleanId(p.lid) === selfId ||
             global.cleanId(p.jid) === selfId ||
+            global.cleanId(p.phoneNumber) === selfId ||
             global.cleanId(p.id) === selfAlt ||
             global.cleanId(p.lid) === selfAlt ||
-            global.cleanId(p.jid) === selfAlt
+            global.cleanId(p.jid) === selfAlt ||
+            global.cleanId(p.phoneNumber) === selfAlt
         );
         if (!ownerObj) return m.reply('⚠️ No se pudo detectar tu ID en este grupo.');
         if (ownerObj.admin === 'admin' || ownerObj.admin === 'superadmin') {
           return m.reply('ℹ️ Ya eres administrador del grupo.');
         }
-        await conn.groupParticipantsUpdate(from, [ownerObj.id], 'promote');
+        await conn.groupParticipantsUpdate(m.chat, [ownerObj.id], 'promote');
         await m.reply('✅ Ahora eres administrador del grupo.');
         break;
       }
 
       case 'block':
       case 'unblock': {
-        const target = global.getTargetUser(m, text);
+        const target = global.getTargetUser(m, args);
         if (!target) return m.reply(`⚠️ Etiqueta, responde o escribe el número.\nEjemplo: *${usedPrefix}${command} 521234567890*`);
         await conn.updateBlockStatus(target, command);
         await m.reply(`✅ Usuario @${global.cleanId(target)} *${command === 'block' ? 'bloqueado' : 'desbloqueado'}*.`, {
