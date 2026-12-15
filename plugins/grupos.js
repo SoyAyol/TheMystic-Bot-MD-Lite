@@ -130,24 +130,26 @@ const handler = async (m, { conn, usedPrefix, command, args, text, isOwner, isAd
   }
 
   if (TOGGLES.includes(cmd)) {
+    const chatData = (global.db.chats[m.chat] ||= {});
     const stateArg = (args[0] || '').toLowerCase();
     if (stateArg === 'on') {
-      chat[cmd] = true;
+      chatData[cmd] = true;
       return m.reply(`✅ Función *${cmd.toUpperCase()}* activada en este grupo.`);
     }
     if (stateArg === 'off') {
-      chat[cmd] = false;
+      chatData[cmd] = false;
       return m.reply(`❌ Función *${cmd.toUpperCase()}* desactivada en este grupo.`);
     }
-    return m.reply(`ℹ️ Estado de *${cmd.toUpperCase()}*: ${chat[cmd] ? '✅ Activado' : '❌ Desactivado'}\nUso: *${usedPrefix + cmd} on / off*`);
+    return m.reply(`ℹ️ Estado de *${cmd.toUpperCase()}*: ${chatData[cmd] ? '✅ Activado' : '❌ Desactivado'}\nUso: *${usedPrefix + cmd} on / off*`);
   }
 };
 
-handler.before = async (m, { conn, isOwner, isAdmin, isBotAdmin, chat, clearGroupCache }) => {
+handler.before = async (m, { conn, isOwner, isAdmin, isBotAdmin, clearGroupCache }) => {
   if (!m.isGroup || !m.text || m.fromMe || isOwner || isAdmin) return false;
-  const scanText = chat.allowbrawl ? m.text.replace(brawlLinkRegex, '') : m.text;
-  const hit1 = chat.antilink && linkRegex1.test(scanText);
-  const hit2 = !hit1 && chat.antilink2 && linkRegex2.test(scanText);
+  const chatData = (global.db.chats[m.chat] ||= {});
+  const scanText = chatData.allowbrawl ? m.text.replace(brawlLinkRegex, '') : m.text;
+  const hit1 = chatData.antilink && linkRegex1.test(scanText);
+  const hit2 = !hit1 && chatData.antilink2 && linkRegex2.test(scanText);
   if (hit1 || hit2) {
     if (isBotAdmin) {
       await conn.sendMessage(m.chat, { delete: m.key }).catch(() => {});
@@ -161,7 +163,7 @@ handler.before = async (m, { conn, isOwner, isAdmin, isBotAdmin, chat, clearGrou
     }
     return true;
   }
-  if (chat.antitoxic && toxicRegex.test(m.text)) {
+  if (chatData.antitoxic && toxicRegex.test(m.text)) {
     if (isBotAdmin) await conn.sendMessage(m.chat, { delete: m.key }).catch(() => {});
     const u = (global.db.users[m.senderNum] ||= { warn: 0, banned: false });
     u.warn += 1;
