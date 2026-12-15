@@ -1,0 +1,20 @@
+{
+  "name": "themystic-bot-md-lite",
+  "version": "1.0.0",
+  "description": "Bot de WhatsApp ultra ligero optimizado para 256 MB RAM",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node --max-old-space-size=180 --optimize-for-size --no-warnings index.js"
+  },
+  "dependencies": {
+    "@hapi/boom": "10.0.1",
+    "@whiskeysockets/baileys": "6.7.21",
+    "pino": "9.5.0"
+  },
+  "overrides": {
+    "libsignal": "npm:libsignal-node@2.0.1",
+    "@whiskeysockets/eslint-config": "npm:pino@9.5.0",
+    "pino": "9.5.0"
+  }
+}
