@@ -1,11 +1,3 @@
-const cleanId = (s) => {
-  if (typeof s !== 'string' || !s) return '';
-  const a = s.indexOf('@');
-  const c = s.indexOf(':');
-  const end = c !== -1 && (a === -1 || c < a) ? c : a;
-  return end !== -1 ? s.slice(0, end) : s;
-};
-
 const EIGHT_BALL = [
   'Sí, definitivamente.',
   'Es totalmente seguro.',
@@ -23,16 +15,7 @@ const EIGHT_BALL = [
 const PPT_OPTIONS = ['piedra', 'papel', 'tijera'];
 
 export default {
-  command: [
-    'ppt',
-    'dado', 'dice',
-    'moneda', 'coin',
-    'pregunta', '8ball',
-    'ship', 'formarpareja',
-    'love', 'amor',
-    'top'
-  ],
-
+  command: new Array('ppt', 'dado', 'moneda', 'pregunta', 'amor', 'ship', 'top'),
   run: async ({ conn, m, chat, sender, isGroup, args, text, usedPrefix, command, reply }) => {
     switch (command) {
       case 'ppt': {
@@ -58,27 +41,23 @@ export default {
           `▸ *Resultado:* ${result}`
         );
       }
-
-      case 'dado':
-      case 'dice': {
+        
+      case 'dado': {
         const num = ((Math.random() * 6) | 0) + 1;
         return reply(`🎲 *Has lanzado el dado y cayó en:* *${num}*`);
       }
 
-      case 'moneda':
-      case 'coin': {
+      case 'moneda': {
         const side = Math.random() < 0.5 ? '🪙 *Cara*' : '🦅 *Cruz*';
         return reply(`*Lanzaste una moneda al aire y salió:* ${side}`);
       }
 
-      case 'pregunta':
-      case '8ball': {
+      case 'pregunta': {
         if (!text) return reply(`*[ ℹ️ ] Uso:* ${usedPrefix}${command} ¿Hoy tendré suerte?`);
         const ans = EIGHT_BALL[(Math.random() * EIGHT_BALL.length) | 0];
         return reply(`🎱 *Pregunta:* ${text}\n🔮 *Respuesta:* ${ans}`);
       }
 
-      case 'love':
       case 'amor': {
         const mentioned = m.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
         const target = mentioned || m.message?.extendedTextMessage?.contextInfo?.participant;
@@ -87,18 +66,17 @@ export default {
         return conn.sendMessage(
           chat,
           {
-            text: `❤️ *MEDIDOR DE AMOR* ❤️\nEl amor entre @${cleanId(sender)} y @${cleanId(target)} es del *${pct}%*`,
+            text: `❤️ *MEDIDOR DE AMOR* ❤️\nEl amor entre @${global.cleanId(sender)} y @${global.cleanId(target)} es del *${pct}%*`,
             mentions: [sender, target]
           },
           { quoted: m }
         );
       }
 
-      case 'ship':
-      case 'formarpareja': {
+      case 'ship': {
         if (!isGroup) return reply('*[ ⚠️ ] Este comando solo funciona en grupos.*');
         const meta = await global.getGroupMetadata(conn, chat);
-        const members = (meta.participants || []).map((p) => p.id);
+const members = (meta?.participants || new Array()).map((p) => p.id);
         if (members.length < 2) return reply('*[ ⚠️ ] Se necesitan al menos 2 miembros en el grupo.*');
 
         const i1 = (Math.random() * members.length) | 0;
@@ -114,7 +92,7 @@ export default {
           {
             text:
               `💘 *NUEVA PAREJA DEL GRUPO* 💘\n` +
-              `▸ @${cleanId(p1)} ❤️ @${cleanId(p2)}\n` +
+              `▸ @${global.cleanId(p1)} ❤️ @${global.cleanId(p2)}\n` +
               `▸ *Compatibilidad:* *${pct}%*`,
             mentions: [p1, p2]
           },
@@ -126,7 +104,7 @@ export default {
         if (!isGroup) return reply('*[ ⚠️ ] Este comando solo funciona en grupos.*');
         if (!text) return reply(`*[ ℹ️ ] Uso:* ${usedPrefix}top <categoría>`);
         const meta = await global.getGroupMetadata(conn, chat);
-        const pool = (meta.participants || []).map((p) => p.id);
+const pool = (meta?.participants || new Array()).map((p) => p.id);
         const count = Math.min(5, pool.length);
         const picked = new Array();
 
@@ -139,7 +117,7 @@ export default {
         const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
         let msg = `🏆 *TOP ${count} ${text.toUpperCase()}* 🏆\n\n`;
         for (let i = 0; i < picked.length; i++) {
-          msg += `${medals[i]} @${cleanId(picked[i])}\n`;
+          msg += `${medals[i]} @${global.cleanId(picked[i])}\n`;
         }
 
         return conn.sendMessage(chat, { text: msg.trim(), mentions: picked }, { quoted: m });
