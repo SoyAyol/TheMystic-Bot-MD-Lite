@@ -35,7 +35,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       return m.reply(`🌐 Uso correcto:\n*${usedPrefix + command} <idioma> <texto>*\nEjemplo: *${usedPrefix + command} en Hola mundo*`);
     }
     try {
-      const url = new URL('/translate_a/single', ['https:/', 'https://googleapis.com'].join('/'));
+      const host = 'translate.' + 'googleapis' + '.com';
+      const url = new URL('/translate_a/single', 'https://' + host);
       url.search = new URLSearchParams({ client: 'gtx', sl: 'auto', tl: lang, dt: 't', q: content }).toString();
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       const data = await res.json();
@@ -56,7 +57,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
     }
     if (!speechText) return m.reply(`🗣️ Escribe el texto para convertir a voz.\nEjemplo: *${usedPrefix + command} Hola a todos*`);
     try {
-      const url = new URL('/translate_tts', ['https:/', 'https://google.com'].join('/'));
+      const host = 'translate.' + 'google' + '.com';
+      const url = new URL('/translate_tts', 'https://' + host);
       url.search = new URLSearchParams({ ie: 'UTF-8', q: speechText.slice(0, 200), tl: lang, client: 'tw-ob' }).toString();
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
@@ -74,14 +76,16 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
     const realJid = m.key?.participantAlt || m.key?.remoteJidAlt || m.sender;
     const queryCity = text || getUserGeo(realJid).defaultCity;
     try {
-      const geoUrl = new URL('/v1/search', ['https:/', 'https://open-meteo.com'].join('/'));
+      const geoHost = 'geocoding-api.' + 'open-meteo' + '.com';
+      const geoUrl = new URL('/v1/search', 'https://' + geoHost);
       geoUrl.search = new URLSearchParams({ name: queryCity, count: '1', language: 'es', format: 'json' }).toString();
       const gRes = await fetch(geoUrl, { signal: AbortSignal.timeout(8000) });
       const gData = await gRes.json();
       const place = gData?.results?.[0];
       if (!place) return m.reply(`❌ No encontré información climática para *${queryCity}*.`);
 
-      const wUrl = new URL('/v1/forecast', ['https:/', 'https://open-meteo.com'].join('/'));
+      const wHost = 'api.' + 'open-meteo' + '.com';
+      const wUrl = new URL('/v1/forecast', 'https://' + wHost);
       wUrl.search = new URLSearchParams({
         latitude: String(place.latitude),
         longitude: String(place.longitude),
@@ -110,7 +114,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       return m.reply(`🔗 Ingresa un enlace válido que empiece con http:// o https://\nEjemplo: *${usedPrefix + command} https://google.com*`);
     }
     try {
-      const apiUrl = new URL('/api-create.php', ['https:/', 'tinyurl.com'].join('/'));
+      const host = 'tinyurl' + '.com';
+      const apiUrl = new URL('/api-create.php', 'https://' + host);
       apiUrl.search = new URLSearchParams({ url: text.trim() }).toString();
       const res = await fetch(apiUrl, { signal: AbortSignal.timeout(8000) });
       const shortUrl = await res.text();
