@@ -27,7 +27,7 @@ export default {
   ],
   owner: true,
 
-  async run(m, { conn, command, args, text, usedPrefix, isGroup, isBotAdmin, groupMetadata, chat, sender, from }) {
+    async run(m, { conn, command, args, text, usedPrefix, isGroup, isBotAdmin, groupMetadata, chat, sender, settings }) {
     switch (command) {
       case 'reiniciar': {
         await m.reply('🔄 Reiniciando el bot...');
@@ -46,21 +46,24 @@ export default {
       case 'antiprivado': {
         const arg = (args[0] || '').toLowerCase();
         if (!['on', 'off'].includes(arg)) {
-          return m.reply(`⚙️ Uso: *${usedPrefix}antiprivado on/off*\nEstado actual: *${global.opts.antiprivado ? 'Activado' : 'Desactivado'}*`);
+          return m.reply(`⚙️ Uso: *${usedPrefix}antiprivado on/off*\nEstado actual: *${settings.antiprivado ? 'Activado' : 'Desactivado'}*`);
         }
-        global.opts.antiprivado = arg === 'on';
-        await m.reply(`✅ Antiprivado *${global.opts.antiprivado ? 'activado' : 'desactivado'}*.`);
+        settings.antiprivado = arg === 'on';
+        global.saveDB();
+        await m.reply(`✅ Antiprivado *${settings.antiprivado ? 'activado' : 'desactivado'}*.`);
         break;
       }
 
       case 'public': {
-        global.opts.self = false;
+        settings.self = false;
+        global.saveDB();
         await m.reply('🌐 Modo *público* activado. Todos pueden usar el bot.');
         break;
       }
 
       case 'self': {
-        global.opts.self = true;
+        settings.self = true;
+        global.saveDB();
         await m.reply('🔒 Modo *privado (self)* activado. Solo el propietario puede usar el bot.');
         break;
       }
@@ -68,22 +71,24 @@ export default {
       case 'gconly': {
         const arg = (args[0] || '').toLowerCase();
         if (!['on', 'off'].includes(arg)) {
-          return m.reply(`⚙️ Uso: *${usedPrefix}gconly on/off*\nEstado actual: *${global.opts.gconly ? 'Activado' : 'Desactivado'}*`);
+          return m.reply(`⚙️ Uso: *${usedPrefix}gconly on/off*\nEstado actual: *${settings.gconly ? 'Activado' : 'Desactivado'}*`);
         }
-        global.opts.gconly = arg === 'on';
-        if (global.opts.gconly) global.opts.pconly = false;
-        await m.reply(`✅ Solo grupos (gconly) *${global.opts.gconly ? 'activado' : 'desactivado'}*.`);
+        settings.gconly = arg === 'on';
+        if (settings.gconly) settings.pconly = false;
+        global.saveDB();
+        await m.reply(`✅ Solo grupos (gconly) *${settings.gconly ? 'activado' : 'desactivado'}*.`);
         break;
       }
 
       case 'pconly': {
         const arg = (args[0] || '').toLowerCase();
         if (!['on', 'off'].includes(arg)) {
-          return m.reply(`⚙️ Uso: *${usedPrefix}pconly on/off*\nEstado actual: *${global.opts.pconly ? 'Activado' : 'Desactivado'}*`);
+          return m.reply(`⚙️ Uso: *${usedPrefix}pconly on/off*\nEstado actual: *${settings.pconly ? 'Activado' : 'Desactivado'}*`);
         }
-        global.opts.pconly = arg === 'on';
-        if (global.opts.pconly) global.opts.gconly = false;
-        await m.reply(`✅ Solo privado (pconly) *${global.opts.pconly ? 'activado' : 'desactivado'}*.`);
+        settings.pconly = arg === 'on';
+        if (settings.pconly) settings.gconly = false;
+        global.saveDB();
+        await m.reply(`✅ Solo privado (pconly) *${settings.pconly ? 'activado' : 'desactivado'}*.`);
         break;
       }
 
@@ -119,7 +124,7 @@ export default {
       case 'leave': {
         if (!isGroup) return m.reply('⚠️ Este comando solo se puede usar en grupos.');
         await m.reply('👋 Saliendo del grupo...');
-        await conn.groupLeave(from);
+        await conn.groupLeave(m.chat);
         break;
       }
 
