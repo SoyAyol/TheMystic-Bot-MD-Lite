@@ -200,7 +200,10 @@ async function startBot() {
       try {
         const cleanBot = global.botNumber.replace(/[^0-9]/g, '');
         const code = await conn.requestPairingCode(cleanBot);
-        console.log(`\n🔑 CÓDIGO DE VINCULACIÓN: ${code?.match(/.{1,4}/g)?.join('-') || code}\n`);
+        const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
+        console.log('\x1b[32m\n========================================');
+        console.log(`  CÓDIGO DE VINCULACIÓN: ${formattedCode}  `);
+        console.log('========================================\n\x1b[0m');
       } catch (e) {
         pairingRequested = false;
         console.error('Error al pedir código:', e.message);
