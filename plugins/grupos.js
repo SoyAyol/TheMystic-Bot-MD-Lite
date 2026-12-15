@@ -12,17 +12,15 @@ const handler = async (m, { conn, usedPrefix, command, args, text, isOwner, isAd
   }
 
   if (cmd === 'tagall') {
-    const participants = groupMetadata?.participants || new Array();
-    const mentions = participants.map((p) => p.id);
-    const list = participants.map((p) => `▫️ @${global.cleanId(p.id)}`).join('\n');
-    const header = text ? `📢 *MENSAJE:* ${text}\n\n` : '📢 *INVOCACIÓN GENERAL*\n\n';
-    return conn.sendMessage(m.chat, { text: `${header}${list}`, mentions }, { quoted: m });
-  }
-
-  if (cmd === 'hidetag') {
-    const mentions = (groupMetadata?.participants || new Array()).map((p) => p.id);
-    const msgText = text || m.quoted?.message?.conversation || m.quoted?.message?.extendedTextMessage?.text || '📢 Atención a todos.';
-    return conn.sendMessage(m.chat, { text: msgText, mentions });
+    const msg = text ? `\n📝 *Mensaje:* ${text}` : '';
+    return conn.sendMessage(
+      m.chat,
+      {
+        text: `📢 *INVOCACIÓN GENERAL*\n@all${msg}`,
+        contextInfo: { nonJidMentions: 1 },
+      },
+      { quoted: m }
+    );
   }
 
   if (cmd === 'grupo') {
@@ -180,5 +178,5 @@ handler.before = async (m, { conn, isOwner, isAdmin, isBotAdmin, clearGroupCache
   return false;
 };
 
-handler.command = /^(tagall|hidetag|grupo|kick|promote|demote|warn|unwarn|listwarn|link|revoke|setname|setdesc|del|antilink|antilink2|allowbrawl|detect|antitoxic|modoadmin)$/i;
+handler.command = /^(tagall|grupo|kick|promote|demote|warn|unwarn|listwarn|link|revoke|setname|setdesc|del|antilink|antilink2|allowbrawl|detect|antitoxic|modoadmin)$/i;
 export default handler;
