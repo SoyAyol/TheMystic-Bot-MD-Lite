@@ -58,7 +58,7 @@ export default {
 *┊»* ${p}ppt *<piedra/papel/tijera>*
 *┊»* ${p}dado | ${p}moneda
 *┊»* ${p}pregunta *<texto>*
-*┊»* ${p}love *<@usuario>*
+*┊»* ${p}amor *<@usuario>*
 *┊»* ${p}ship
 *┊»* ${p}top *<categoría>*
 *╰┅────────┅✦*
