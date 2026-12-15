@@ -80,8 +80,17 @@ export default {
         if (!isGroup) return reply('*[ ⚠️ ] Solo funciona en grupos.*');
         const meta = await global.getGroupMetadata(conn, chat);
         const participants = meta?.participants || new Array();
-        const botNum = global.cleanId(conn.user?.id);
-        const botLid = global.cleanId(conn.user?.lid);
+        const me = global.cleanId(sender);
+      const meAlt = global.cleanId(m.key.participantAlt || sender);
+      const ownerObj = participants.find(
+        (p) =>
+          global.cleanId(p.id) === me ||
+          global.cleanId(p.lid) === me ||
+          global.cleanId(p.jid) === me ||
+          global.cleanId(p.id) === meAlt ||
+          global.cleanId(p.lid) === meAlt ||
+          global.cleanId(p.jid) === meAlt
+      );
         if (!participants.find((p) => (global.cleanId(p.id) === botNum || (botLid && global.cleanId(p.lid) === botLid)) && p.admin)) {
           return reply('*[ ⚠️ ] El bot necesita ser administrador para darte admin.*');
         }
