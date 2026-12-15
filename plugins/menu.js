@@ -20,27 +20,6 @@ export default {
 *┊»* ${p}ping
 *╰┅────────┅✦*
 
-*❖─┅──┅〈 GRUPOS 〉*
-*┊»* ${p}tagall *<texto>*
-*┊»* ${p}hidetag *<texto>*
-*┊»* ${p}grupo *<abrir/cerrar>*
-*┊»* ${p}kick *<@usuario>*
-*┊»* ${p}promote *<@usuario>*
-*┊»* ${p}demote *<@usuario>*
-*┊»* ${p}warn *<@usuario>*
-*┊»* ${p}unwarn *<@usuario>*
-*┊»* ${p}listwarn
-*┊»* ${p}link | ${p}revoke
-*┊»* ${p}setname *<texto>*
-*┊»* ${p}setdesc *<texto>*
-*┊»* ${p}del *(responder)*
-*┊»* ${p}antilink *<on/off>*
-*┊»* ${p}antilink2 *<on/off>*
-*┊»* ${p}allowbrawl *<on/off>*
-*┊»* ${p}detect *<on/off>*
-*┊»* ${p}antitoxic *<on/off>*
-*┊»* ${p}modoadmin *<on/off>*
-*╰┅────────┅✦*
 *❖─┅──┅〈 HERRAMIENTAS 〉*
 *┊»* ${p}calc *<operación>*
 *┊»* ${p}traducir *<idioma> <texto>*
@@ -61,6 +40,28 @@ export default {
 *┊»* ${p}amor *<@usuario>*
 *┊»* ${p}ship
 *┊»* ${p}top *<categoría>*
+*╰┅────────┅✦*
+
+*❖─┅──┅〈 GRUPOS 〉*
+*┊»* ${p}tagall *<texto>*
+*┊»* ${p}hidetag *<texto>*
+*┊»* ${p}grupo *<abrir/cerrar>*
+*┊»* ${p}kick *<@usuario>*
+*┊»* ${p}promote *<@usuario>*
+*┊»* ${p}demote *<@usuario>*
+*┊»* ${p}warn *<@usuario>*
+*┊»* ${p}unwarn *<@usuario>*
+*┊»* ${p}listwarn
+*┊»* ${p}link | ${p}revoke
+*┊»* ${p}setname *<texto>*
+*┊»* ${p}setdesc *<texto>*
+*┊»* ${p}del *(responder)*
+*┊»* ${p}antilink *<on/off>*
+*┊»* ${p}antilink2 *<on/off>*
+*┊»* ${p}allowbrawl *<on/off>*
+*┊»* ${p}detect *<on/off>*
+*┊»* ${p}antitoxic *<on/off>*
+*┊»* ${p}modoadmin *<on/off>*
 *╰┅────────┅✦*
 
 *❖─┅──┅〈 PROPIETARIO 〉*
