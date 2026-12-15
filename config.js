@@ -6,6 +6,6 @@ global.owner = [
 
 global.botNumber = '5210000000000';
 global.wm = 'The Mystic - Bot Lite';
-global.prefix = /^[.#/!]/;
+global.prefix = ['.'];
 global.authFile = 'MysticSession';
 global.brawlToken = '';
