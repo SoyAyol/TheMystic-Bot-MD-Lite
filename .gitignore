@@ -1,0 +1,7 @@
+node_modules/
+MysticSession/
+database.json
+database.json.tmp
+*.log
+.DS_Store
+Thumbs.db
