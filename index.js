@@ -85,7 +85,7 @@ export const limpiarSesion = (force = false) => {
     if (!fs.existsSync(sessionFolder)) return 0;
     const files = fs.readdirSync(sessionFolder);
     for (const file of files) {
-      if (file === 'creds.json') continue;
+            if (file === 'creds.json' || file.startsWith('lid-mapping-')) continue;
       if (force || file.startsWith('pre-key-') || file.startsWith('sender-key-')) {
         try {
           const fullPath = path.join(sessionFolder, file);
@@ -291,18 +291,20 @@ async function startBot() {
         ? jidNormalizedUser(msg.key.participant)
         : jidNormalizedUser(chatId);
 
-      const senderNum = normPhone(global.cleanId(sender));
+            const senderNum = normPhone(global.cleanId(sender));
       const realJid = msg.key.participantAlt || msg.key.remoteJidAlt || sender;
       const realNum = normPhone(global.cleanId(realJid));
       const botNormNum = normPhone(global.cleanId(conn.user?.id));
       const botRawLid = global.cleanId(conn.user?.lid);
 
+      const mappedSenderNum = sender.endsWith('@lid') ? await resolveLidToNum(conn, sender) : '';
+      const mappedRealNum = realJid.endsWith('@lid') ? await resolveLidToNum(conn, realJid) : '';
+
       let isOwner =
         msg.key.fromMe ||
-        (botNormNum && (senderNum === botNormNum || realNum === botNormNum)) ||
+        (botNormNum && [senderNum, realNum, mappedSenderNum, mappedRealNum].includes(botNormNum)) ||
         (botRawLid && (senderNum === botRawLid || realNum === botRawLid)) ||
-        ownerNums.has(senderNum) ||
-        ownerNums.has(realNum);
+        [senderNum, realNum, mappedSenderNum, mappedRealNum].some((n) => n && ownerNums.has(n));
 
       const chat = (global.db.chats[chatId] ||= {
         isBanned: false,
@@ -319,23 +321,31 @@ async function startBot() {
       let groupMetadata = null;
       if (isGroup) {
         groupMetadata = await global.getGroupMetadata(conn, chatId);
-        if (!isOwner && groupMetadata?.participants) {
+        const checkGroupOwner = (meta) => {
+          if (!meta?.participants) return false;
           const rawS = global.cleanId(sender);
           const rawR = global.cleanId(realJid);
-          const participantObj = groupMetadata.participants.find(
+          const pObj = meta.participants.find(
             (p) =>
               (rawS && (global.cleanId(p.id) === rawS || global.cleanId(p.lid) === rawS)) ||
               (rawR && (global.cleanId(p.id) === rawR || global.cleanId(p.lid) === rawR))
           );
-          if (participantObj) {
-            const candidates = [participantObj.jid, participantObj.phoneNumber, participantObj.id]
-              .map((x) => normPhone(global.cleanId(x)))
-              .filter(Boolean);
-            if (candidates.some((num) => ownerNums.has(num))) isOwner = true;
+          if (!pObj) return false;
+          return [pObj.jid, pObj.phoneNumber, pObj.id]
+            .map((x) => normPhone(global.cleanId(x)))
+            .some((num) => num && ownerNums.has(num));
+        };
+
+        if (!isOwner && groupMetadata) {
+          isOwner = checkGroupOwner(groupMetadata);
+          if (!isOwner) {
+            global.invalidateGroupCache(chatId);
+            groupMetadata = await global.getGroupMetadata(conn, chatId);
+            isOwner = checkGroupOwner(groupMetadata);
           }
         }
       }
-      
+
       if (settings.self && !isOwner) continue;
       if (!isGroup && settings.antiprivado && !isOwner) continue;
       if (!isGroup && settings.gconly && !isOwner) continue;
