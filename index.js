@@ -340,27 +340,32 @@ async function startBot() {
         rawMsg?.videoMessage?.contextInfo ||
         {};
 
-      let isAdmin = false;
+let isAdmin = false;
       let isBotAdmin = false;
 
-          for (const p of groupMetadata.participants) {
-            if (p.admin !== 'admin' && p.admin !== 'superadmin') continue;
-            const pId = global.cleanId(p.id);
-            const pLid = global.cleanId(p.lid);
-            const pJid = global.cleanId(p.jid);
+      if (isGroup && groupMetadata?.participants) {
+        const botNum = global.cleanId(conn.user?.id);
+        const botLid = global.cleanId(conn.user?.lid);
+        const rawSender = global.cleanId(sender);
+        const rawReal = global.cleanId(realJid);
 
-            if (
-              (rawSender && (pId === rawSender || pLid === rawSender || pJid === rawSender)) ||
-              (rawReal && (pId === rawReal || pLid === rawReal || pJid === rawReal))
-            ) {
-              isAdmin = true;
-            }
-            if (
-              (botNum && (pId === botNum || pLid === botNum || pJid === botNum)) ||
-              (botLid && (pId === botLid || pLid === botLid || pJid === botLid))
-            ) {
-              isBotAdmin = true;
-            }
+        for (const p of groupMetadata.participants) {
+          if (p.admin !== 'admin' && p.admin !== 'superadmin') continue;
+          const pId = global.cleanId(p.id);
+          const pLid = global.cleanId(p.lid);
+          const pJid = global.cleanId(p.jid);
+
+          if (
+            (rawSender && (pId === rawSender || pLid === rawSender || pJid === rawSender)) ||
+            (rawReal && (pId === rawReal || pLid === rawReal || pJid === rawReal))
+          ) {
+            isAdmin = true;
+          }
+          if (
+            (botNum && (pId === botNum || pLid === botNum || pJid === botNum)) ||
+            (botLid && (pId === botLid || pLid === botLid || pJid === botLid))
+          ) {
+            isBotAdmin = true;
           }
         }
       }
