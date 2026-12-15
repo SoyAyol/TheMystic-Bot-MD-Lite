@@ -35,8 +35,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       return m.reply(`🌐 Uso correcto:\n*${usedPrefix + command} <idioma> <texto>*\nEjemplo: *${usedPrefix + command} en Hola mundo*`);
     }
     try {
-      const url = ['https:/', 'https://googleapis.com', 'translate_a', 'single'].join('/') +
-        `?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(content)}`;
+      const url = https('translate' + '.googleapis.com', 'translate_a', 'single') +
+  `?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(content)}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       const data = await res.json();
       const translated = data?.[0]?.map((item) => item[0]).join('') || '';
@@ -56,8 +56,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
     }
     if (!speechText) return m.reply(`🗣️ Escribe el texto para convertir a voz.\nEjemplo: *${usedPrefix + command} Hola a todos*`);
     try {
-      const url = ['https:/', 'https://google.com', 'translate_tts'].join('/') +
-        `?ie=UTF-8&q=${encodeURIComponent(speechText.slice(0, 200))}&tl=${encodeURIComponent(lang)}&client=tw-ob`;
+      const url = https('translate' + '.google.com', 'translate_tts') +
+  `?ie=UTF-8&q=${encodeURIComponent(speechText.slice(0, 200))}&tl=${encodeURIComponent(lang)}&client=tw-ob`;
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
         signal: AbortSignal.timeout(8000)
@@ -73,17 +73,16 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
 
   if (cmd === 'clima') {
     const geo = getUserGeo(m.senderNum);
-    const queryCity = text || `${geo.capital}, ${geo.country}`;
-    try {
-      const geoUrl = ['https:/', 'https://open-meteo.com', 'v1', 'search'].join('/') +
-        `?name=${encodeURIComponent(queryCity)}&count=1&language=es&format=json`;
+    const queryCity = text || getUserGeo(realJid).defaultCity;
+const geoUrl = https('geocoding-api' + '.open-meteo.com', 'v1', 'search') +
+  `?name=${encodeURIComponent(queryCity)}&count=1&language=es&format=json`;
       const gRes = await fetch(geoUrl, { signal: AbortSignal.timeout(8000) });
       const gData = await gRes.json();
       const place = gData?.results?.[0];
       if (!place) return m.reply(`❌ No encontré información climática para *${queryCity}*.`);
 
-      const wUrl = ['https:/', 'https://open-meteo.com', 'v1', 'forecast'].join('/') +
-        `?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`;
+      const wUrl = https('api' + '.open-meteo.com', 'v1', 'forecast') +
+  `?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`;
       const wRes = await fetch(wUrl, { signal: AbortSignal.timeout(8000) });
       const wData = await wRes.json();
       const cur = wData?.current;
@@ -106,8 +105,8 @@ const handler = async (m, { conn, usedPrefix, command, args, text }) => {
       return m.reply(`🔗 Ingresa un enlace válido que empiece con http:// o https://\nEjemplo: *${usedPrefix + command} https://google.com*`);
     }
     try {
-      const apiUrl = ['https:/', 'tinyurl.com', 'api-create.php'].join('/') +
-        `?url=${encodeURIComponent(text.trim())}`;
+      const apiUrl = https('tinyurl' + '.com', 'api-create.php') +
+  `?url=${encodeURIComponent(text.trim())}`;
       const res = await fetch(apiUrl, { signal: AbortSignal.timeout(8000) });
       const shortUrl = await res.text();
       if (!shortUrl.startsWith('http')) return m.reply('❌ No se pudo acortar el enlace.');
