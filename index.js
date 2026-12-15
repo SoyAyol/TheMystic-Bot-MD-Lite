@@ -158,6 +158,7 @@ const getText = (msg) => {
 const ownerNums = new Set(
   (global.owner || []).map((o) => (Array.isArray(o) ? o[0] : o).replace(/\D/g, ''))
 );
+
 async function startBot() {
   if (!plugins.size) await loadPlugins();
   const { state, saveCreds } = await useMultiFileAuthState(sessionFolder);
@@ -215,22 +216,31 @@ async function startBot() {
     }
   });
 
+  const getAdminMentions = async (groupId) => {
+    const meta = await global.getGroupMetadata(conn, groupId);
+    const admins = (meta?.participants || []).filter((p) => p.admin === 'admin' || p.admin === 'superadmin');
+    const jids = admins.map((a) => a.id);
+    const tags = admins.map((a) => `@${global.cleanId(a.id)}`).join(' ');
+    return { jids, tags };
+  };
+
   conn.ev.on('groups.update', async (updates) => {
     for (const update of updates) {
       if (!update.id) continue;
       groupCache.delete(update.id);
       if (!global.db.chats[update.id]?.detect) continue;
       try {
+        const { jids, tags } = await getAdminMentions(update.id);
+        const footer = tags ? `\n\n🛡️ *Admins:* ${tags}` : '';
         if (update.subject) {
-          await conn.sendMessage(update.id, { text: `📝 *Nombre del grupo actualizado a:*\n${update.subject}` });
+          await conn.sendMessage(update.id, { text: `📝 *Nombre del grupo actualizado a:*\n${update.subject}${footer}`, mentions: jids });
         }
         if (update.desc !== undefined) {
-          await conn.sendMessage(update.id, { text: `📄 *Descripción del grupo actualizada:*\n${update.desc || '(Sin descripción)'}` });
+          await conn.sendMessage(update.id, { text: `📄 *Descripción del grupo actualizada:*\n${update.desc || '(Sin descripción)'}${footer}`, mentions: jids });
         }
         if (update.announce !== undefined) {
-          await conn.sendMessage(update.id, {
-            text: update.announce ? '🔒 *Grupo cerrado:* Solo administradores pueden escribir.' : '🔓 *Grupo abierto:* Todos los miembros pueden escribir.'
-          });
+          const stateMsg = update.announce ? '🔒 *Grupo cerrado:* Solo administradores pueden escribir.' : '🔓 *Grupo abierto:* Todos los miembros pueden escribir.';
+          await conn.sendMessage(update.id, { text: `${stateMsg}${footer}`, mentions: jids });
         }
       } catch {}
     }
@@ -241,18 +251,20 @@ async function startBot() {
     groupCache.delete(id);
     if (!global.db.chats[id]?.detect) return;
     try {
+      const { jids, tags } = await getAdminMentions(id);
+      const footer = tags ? `\n\n🛡️ *Admins:* ${tags}` : '';
       for (const p of participants) {
         const num = global.cleanId(p);
         if (!num) continue;
+        const allMentions = [...new Set([...jids, p])];
         if (action === 'promote') {
-          await conn.sendMessage(id, { text: `👑 @${num} ahora es administrador del grupo.`, mentions: [p] });
+          await conn.sendMessage(id, { text: `👑 @${num} ahora es administrador del grupo.${footer}`, mentions: allMentions });
         } else if (action === 'demote') {
-          await conn.sendMessage(id, { text: `📉 @${num} ya no es administrador del grupo.`, mentions: [p] });
+          await conn.sendMessage(id, { text: `📉 @${num} ya no es administrador del grupo.${footer}`, mentions: allMentions });
         }
       }
     } catch {}
   });
-
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const msg of messages) {
@@ -267,10 +279,12 @@ async function startBot() {
       if (!sender) continue;
 
       const senderNum = global.cleanId(sender);
-      const isOwner = msg.key.fromMe || ownerNums.has(senderNum);
+      const realJid = msg.key.participantAlt || msg.key.remoteJidAlt || sender;
+      const realNum = global.cleanId(realJid);
+      const isOwner = msg.key.fromMe || ownerNums.has(senderNum) || ownerNums.has(realNum);
 
       const chat = (global.db.chats[chatJid] ||= {
-        isBanned: false, antilink: false, antilink2: false, detect: false, antitoxic: false, modoadmin: false
+        isBanned: false, antilink: false, antilink2: false, allowbrawl: false, detect: false, antitoxic: false, modoadmin: false
       });
       const user = (global.db.users[senderNum] ||= { warn: 0, banned: false });
       const settings = global.db.settings;
@@ -302,7 +316,9 @@ async function startBot() {
             if (p.admin !== 'admin' && p.admin !== 'superadmin') continue;
             const pId = global.cleanId(p.id);
             const pLid = p.lid ? global.cleanId(p.lid) : '';
-            if (senderNum && (pId === senderNum || pLid === senderNum)) isAdmin = true;
+            if ((senderNum && (pId === senderNum || pLid === senderNum)) || (realNum && (pId === realNum || pLid === realNum))) {
+              isAdmin = true;
+            }
             if ((botNum && (pId === botNum || pLid === botNum)) || (botLid && (pId === botLid || pLid === botLid))) {
               isBotAdmin = true;
             }
@@ -320,7 +336,7 @@ async function startBot() {
         fromMe: msg.key.fromMe,
         text: body,
         receivedAt,
-        mentionedJid: contextInfo.mentionedJid || [],
+        mentionedJid: contextInfo.mentionedJid || new Array(),
         quoted: contextInfo.quotedMessage ? {
           key: { remoteJid: chatJid, fromMe: false, id: contextInfo.stanzaId, participant: contextInfo.participant },
           message: contextInfo.quotedMessage
